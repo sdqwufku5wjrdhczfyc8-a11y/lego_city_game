@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mini City 3D: Police Mission</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #87CEEB; /* 空の色 */
+            font-family: 'Segoe UI', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UIレイヤー */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #hud-top {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #score-board {
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border: 3px solid #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            width: fit-content;
+        }
+        
+        #mission-display {
+            background: rgba(231, 76, 60, 0.9); /* 赤っぽい背景 */
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid #fff;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 0 #000;
+            max-width: 300px;
+        }
+        
+        .coin-icon {
+            width: 20px;
+            height: 20px;
+            background-color: #ffd700;
+            border-radius: 50%;
+            border: 2px solid #ffa500;
+            display: inline-block;
+        }
+
+        /* コントローラー */
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            height: 160px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-sizing: border-box;
+        }
+
+        .control-group {
+            pointer-events: auto;
+            position: relative;
+        }
+
+        .d-pad {
+            width: 140px;
+            height: 140px;
+        }
+
+        .action-pad {
+            width: 100px;
+            height: 140px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* ボタンデザイン */
+        .btn {
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            position: absolute;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            color: white;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .btn:active, .btn.active {
+            background: rgba(255, 255, 255, 0.8);
+            color: #333;
+            transform: scale(0.95);
+        }
+
+        .btn-up { top: 0; left: 47.5px; }
+        .btn-down { bottom: 0; left: 47.5px; }
+        .btn-left { top: 47.5px; left: 0; }
+        .btn-right { top: 47.5px; right: 0; }
+
+        .btn-action {
+            position: relative;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            border: 3px solid #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn-action:active, .btn-action.active {
+            transform: scale(0.95);
+            background: linear-gradient(135deg, #2980b9, #3498db);
+        }
+
+        /* ローディング画面 */
+        #loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #fff;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        #pc-hint {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            text-align: center;
+            color: rgba(255,255,255,0.7);
+            font-size: 12px;
+            pointer-events: none;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+        @media (max-width: 768px) { #pc-hint { display: none; } }
+    </style>
+    <!-- Three.jsの読み込み -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div id="loading">
+    <div class="spinner"></div>
+    <div>MISSION GENERATING...</div>
+</div>
+
+<div id="game-container"></div>
+
+<div id="ui-layer">
+    <div id="hud-top">
+        <div id="score-board">
+            <span class="coin-icon"></span>
+            <span id="score">0</span>
+        </div>
+        <div id="mission-display">ドロボウを探せ！</div>
+    </div>
+
+    <div id="controls">
+        <div class="control-group d-pad">
+            <div class="btn btn-up" data-key="ArrowUp">▲</div>
+            <div class="btn btn-left" data-key="ArrowLeft">◀</div>
+            <div class="btn btn-right" data-key="ArrowRight">▶</div>
+            <div class="btn btn-down" data-key="ArrowDown">▼</div>
+        </div>
+        <div class="control-group action-pad">
+            <div class="btn btn-action" data-key="Space">
+                <span>乗り</span>
+                <span>降り</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="pc-hint">矢印キー: 移動 | スペースキー: アクション</div>
+</div>
+
+<script>
+    // --- ゲーム設定 ---
+    const CONFIG = {
+        worldSize: 3000,
+        blockSize: 60,       
+        roadWidth: 60,       
+        buildingCount: 80,
+        studCount: 60,       
+        allyCount: 2, // 仲間を少し減らす
+        seaLevel: -100
+    };
+
+    // --- 変数定義 ---
+    let scene, camera, renderer;
+    let player, car, boat;
+    let currentVehicle = null;
+    let thief; // ドロボウ
+    let prisonZone; // 刑務所のゴール地点
+    
+    let allies = [];
+    let buildings = [];
+    let studs = [];
+    
+    // 状態管理
+    let gameState = {
+        score: 0,
+        inVehicle: false,
+        time: 0,
+        missionState: 0, // 0:Find, 1:Transport
+        hasThief: false
+    };
+
+    const keys = {
+        ArrowUp: false,
+        ArrowDown: false,
+        ArrowLeft: false,
+        ArrowRight: false,
+        Space: false
+    };
+
+    const scoreEl = document.getElementById('score');
+    const missionEl = document.getElementById('mission-display');
+    const loadingEl = document.getElementById('loading');
+
+    // --- 初期化 ---
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); 
+        scene.fog = new THREE.Fog(0x87CEEB, 200, 1500);
+
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+        camera.position.set(0, 150, 200);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.getElementById('game-container').appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+        dirLight.position.set(300, 500, 300);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -1500;
+        dirLight.shadow.camera.right = 1500;
+        dirLight.shadow.camera.top = 1500;
+        dirLight.shadow.camera.bottom = -1500;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // マップ生成
+        createEnvironment();
+        createCity();
+        createPrison();
+        createStuds();
+
+        // アクター生成
+        player = createCharacter(0x0055FF, 0, 100); 
+        createAllies();
+        createCar();
+        createBoat();
+        
+        // ドロボウ生成
+        createThief();
+
+        setupInputs();
+        window.addEventListener('resize', onWindowResize, false);
+
+        setTimeout(() => {
+            loadingEl.style.opacity = '0';
+            setTimeout(() => loadingEl.style.display = 'none', 500);
+            animate();
+        }, 1000);
+    }
+
+    // --- オブジェクト生成関数群 ---
+
+    function createEnvironment() {
+        // 陸地
+        const landGeo = new THREE.PlaneGeometry(CONFIG.worldSize, CONFIG.worldSize / 2 + Math.abs(CONFIG.seaLevel));
+        const landMat = new THREE.MeshStandardMaterial({ color: 0x70c14b });
+        const land = new THREE.Mesh(landGeo, landMat);
+        land.rotation.x = -Math.PI / 2;
+        land.position.set(0, 0, (CONFIG.worldSize/2 + CONFIG.seaLevel) / 2); 
+        land.receiveShadow = true;
+        scene.add(land);
+
+        // 海
+        const seaGeo = new THREE.PlaneGeometry(CONFIG.worldSize, CONFIG.worldSize / 2 + Math.abs(CONFIG.seaLevel));
+        const seaMat = new THREE.MeshStandardMaterial({ 
+            color: 0x0077be, 
+            transparent: true, 
+            opacity: 0.8,
+            roughness: 0.1,
+            metalness: 0.3
+        });
+        const sea = new THREE.Mesh(seaGeo, seaMat);
+        sea.rotation.x = -Math.PI / 2;
+        sea.position.set(0, -3, (-(CONFIG.worldSize/2) + CONFIG.seaLevel) / 2);
+        scene.add(sea);
+
+        // 砂浜
+        const beachGeo = new THREE.PlaneGeometry(CONFIG.worldSize, 40);
+        const beachMat = new THREE.MeshStandardMaterial({ color: 0xe6ddc5 });
+        const beach = new THREE.Mesh(beachGeo, beachMat);
+        beach.rotation.x = -Math.PI / 2;
+        beach.position.set(0, 0.1, CONFIG.seaLevel + 20);
+        beach.receiveShadow = true;
+        scene.add(beach);
+    }
+
+    function createPrison() {
+        const islandZ = -800;
+        const islandX = 400;
+
+        // 島
+        const island = new THREE.Mesh(
+            new THREE.CylinderGeometry(150, 180, 20, 8),
+            new THREE.MeshStandardMaterial({ color: 0x555555 })
+        );
+        island.position.set(islandX, -5, islandZ);
+        island.receiveShadow = true;
+        scene.add(island);
+
+        // 本館
+        const mainBldg = new THREE.Mesh(
+            new THREE.BoxGeometry(100, 80, 80),
+            new THREE.MeshStandardMaterial({ color: 0x333333 })
+        );
+        mainBldg.position.set(islandX, 40, islandZ);
+        mainBldg.castShadow = true;
+        scene.add(mainBldg);
+        buildings.push(mainBldg);
+
+        // 牢屋の格子窓
+        for(let i=0; i<3; i++) {
+            for(let j=0; j<2; j++) {
+                const bar = new THREE.Mesh(
+                    new THREE.BoxGeometry(20, 15, 2),
+                    new THREE.MeshStandardMaterial({ color: 0x000000 })
+                );
+                bar.position.set(islandX - 30 + i*30, 60 - j*30, islandZ + 41);
+                scene.add(bar);
+            }
+        }
+
+        // ゴール地点（光るリング）
+        const ringGeo = new THREE.TorusGeometry(30, 2, 16, 100);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+        prisonZone = new THREE.Mesh(ringGeo, ringMat);
+        prisonZone.rotation.x = Math.PI/2;
+        prisonZone.position.set(islandX, 5, islandZ + 100); // 島の入り口付近
+        scene.add(prisonZone);
+        
+        // マーカー（光の柱）
+        const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(30, 30, 200, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0.2, side: THREE.DoubleSide })
+        );
+        beam.position.set(0, 100, 0);
+        prisonZone.add(beam);
+        prisonZone.visible = false; // 最初は隠す
+    }
+
+    function createCity() {
+        const gridSize = CONFIG.blockSize + CONFIG.roadWidth;
+        const startZ = CONFIG.seaLevel + 100; 
+        const endZ = CONFIG.worldSize / 2;
+        const rangeX = CONFIG.worldSize / 2;
+        
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x555555 });
+        const buildingColors = [0xe74c3c, 0x3498db, 0xf1c40f, 0x9b59b6, 0xffffff, 0x95a5a6];
+
+        // 道路と建物
+        for (let z = startZ; z < endZ; z += gridSize) {
+            const roadH = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.worldSize, CONFIG.roadWidth), roadMat);
+            roadH.rotation.x = -Math.PI / 2;
+            roadH.position.set(0, 0.1, z);
+            roadH.receiveShadow = true;
+            scene.add(roadH);
+
+            for (let x = -rangeX; x < rangeX; x += gridSize) {
+                if (Math.random() > 0.3 && Math.abs(x) > 50) {
+                    const height = Math.random() * 80 + 20;
+                    const color = buildingColors[Math.floor(Math.random() * buildingColors.length)];
+                    const geo = new THREE.BoxGeometry(CONFIG.blockSize - 5, height, CONFIG.blockSize - 5);
+                    const mat = new THREE.MeshStandardMaterial({ color: color });
+                    const building = new THREE.Mesh(geo, mat);
+                    
+                    building.position.set(x + gridSize/2, height/2, z + gridSize/2);
+                    building.castShadow = true;
+                    building.receiveShadow = true;
+                    scene.add(building);
+                    buildings.push(building);
+                }
+            }
+        }
+        
+        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.roadWidth * 1.5, CONFIG.worldSize), roadMat);
+        mainRoad.rotation.x = -Math.PI / 2;
+        mainRoad.position.set(0, 0.2, 0); 
+        mainRoad.receiveShadow = true;
+        scene.add(mainRoad);
+    }
+
+    function createCharacter(colorHex, x, z) {
+        const group = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex }); 
+        
+        const body = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 4), bodyMat);
+        body.position.y = 8;
+        group.add(body);
+        
+        const head = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffccaa }));
+        head.position.y = 14;
+        group.add(head);
+
+        // 帽子
+        if (colorHex === 0x0055FF || colorHex === 0x2ecc71 || colorHex === 0xf1c40f) { // 警察のみ帽子
+            const hat = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 1, 16), new THREE.MeshStandardMaterial({ color: 0x003399 }));
+            hat.position.y = 16.5;
+            group.add(hat);
+        } else {
+            // ドロボウは黒いニット帽
+            const beanie = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 16, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            beanie.position.y = 14.5;
+            group.add(beanie);
+        }
+
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+        const lLeg = new THREE.Mesh(new THREE.BoxGeometry(2.5, 6, 3), legMat); lLeg.position.set(-1.5, 3, 0);
+        const rLeg = new THREE.Mesh(new THREE.BoxGeometry(2.5, 6, 3), legMat); rLeg.position.set(1.5, 3, 0);
+        group.add(lLeg); group.add(rLeg);
+
+        group.position.set(x, 0, z);
+        group.traverse(o => { if(o.isMesh) o.castShadow = true; });
+        
+        group.speed = 0.8;
+        scene.add(group);
+        return group;
+    }
+
+    function createThief() {
+        // 赤い服のドロボウ
+        thief = createCharacter(0xe74c3c, 100, 300);
+        thief.state = 'idle'; // idle, flee
+        thief.fleeTimer = 0;
+        thief.speed = 0.9; // プレイヤーより少し速いかも？
+    }
+
+    function createAllies() {
+        const colors = [0x2ecc71, 0xf1c40f];
+        for (let i = 0; i < CONFIG.allyCount; i++) {
+            const ally = createCharacter(colors[i % colors.length], (Math.random()-0.5)*20, 100 + 10 + i*5);
+            ally.personalSpace = 15 + i * 5;
+            allies.push(ally);
+        }
+    }
+
+    function createCar() {
+        car = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 36), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        body.position.y = 6;
+        car.add(body);
+        
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(19, 8, 20), new THREE.MeshStandardMaterial({ color: 0x87CEEB }));
+        cabin.position.set(0, 12, -2);
+        car.add(cabin);
+
+        const wheelGeo = new THREE.CylinderGeometry(4, 4, 2, 16); wheelGeo.rotateZ(Math.PI/2);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        [[-10,4,10],[10,4,10],[-10,4,-12],[10,4,-12]].forEach(p => {
+            const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(...p); car.add(w);
+        });
+
+        const sirenR = new THREE.Mesh(new THREE.BoxGeometry(3,2,2), new THREE.MeshStandardMaterial({ color: 0xff0000 }));
+        sirenR.position.set(-2.5, 17, -2);
+        const sirenB = new THREE.Mesh(new THREE.BoxGeometry(3,2,2), new THREE.MeshStandardMaterial({ color: 0x0000ff }));
+        sirenB.position.set(2.5, 17, -2);
+        car.add(sirenR); car.add(sirenB);
+        car.sirenParts = [sirenR, sirenB];
+
+        car.position.set(20, 0, 80);
+        car.traverse(o => { if(o.isMesh) o.castShadow = true; });
+
+        car.speed = 0;
+        car.maxSpeed = 3.5; // 少し速く
+        car.friction = 0.98;
+        car.acceleration = 0.05;
+        car.rotationSpeed = 0.04;
+        car.type = 'car';
+
+        scene.add(car);
+    }
+
+    function createBoat() {
+        boat = new THREE.Group();
+        const hullGeo = new THREE.BoxGeometry(25, 12, 50);
+        const hull = new THREE.Mesh(hullGeo, new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        hull.position.y = 4;
+        boat.add(hull);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 25), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        cabin.position.set(0, 12, -5);
+        boat.add(cabin);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(18, 6, 5), new THREE.MeshStandardMaterial({ color: 0x87CEEB }));
+        glass.position.set(0, 12, 10);
+        boat.add(glass);
+
+        const sirenR = new THREE.Mesh(new THREE.BoxGeometry(4,3,3), new THREE.MeshStandardMaterial({ color: 0xff0000 }));
+        sirenR.position.set(-5, 18, -5);
+        const sirenB = new THREE.Mesh(new THREE.BoxGeometry(4,3,3), new THREE.MeshStandardMaterial({ color: 0x0000ff }));
+        sirenB.position.set(5, 18, -5);
+        boat.add(sirenR); boat.add(sirenB);
+        boat.sirenParts = [sirenR, sirenB];
+
+        boat.position.set(-50, -2, CONFIG.seaLevel - 50); 
+        boat.traverse(o => { if(o.isMesh) o.castShadow = true; });
+
+        boat.speed = 0;
+        boat.maxSpeed = 3.0;
+        boat.friction = 0.99;
+        boat.acceleration = 0.03;
+        boat.rotationSpeed = 0.02;
+        boat.type = 'boat';
+
+        scene.add(boat);
+    }
+
+    function createStuds() {
+        const geo = new THREE.CylinderGeometry(3, 3, 1, 16); geo.rotateX(Math.PI/2);
+        const mat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa8800, emissiveIntensity: 0.5 });
+        for(let i=0; i<CONFIG.studCount; i++) {
+            const s = new THREE.Mesh(geo, mat);
+            const x = (Math.random()-0.5) * CONFIG.worldSize * 0.8;
+            const z = (Math.random()-0.5) * CONFIG.worldSize * 0.8;
+            let y = 5;
+            if (z < CONFIG.seaLevel) y = -2;
+            s.position.set(x, y, z);
+            s.initialY = y;
+            s.floatOffset = Math.random() * 100;
+            scene.add(s);
+            studs.push(s);
+        }
+    }
+
+    // --- ゲームロジック ---
+
+    function setupInputs() {
+        const handleKey = (code, isDown) => {
+            if (keys.hasOwnProperty(code)) keys[code] = isDown;
+            if (code === 'Space' && isDown) toggleVehicle();
+        };
+
+        document.addEventListener('keydown', e => handleKey(e.code, true));
+        document.addEventListener('keyup', e => handleKey(e.code, false));
+
+        const btns = document.querySelectorAll('.btn, .btn-action');
+        btns.forEach(b => {
+            const k = b.getAttribute('data-key');
+            const start = (e) => { e.preventDefault(); b.classList.add('active'); if(k==='Space') toggleVehicle(); else keys[k]=true; };
+            const end = (e) => { e.preventDefault(); b.classList.remove('active'); if(k!=='Space') keys[k]=false; };
+            b.addEventListener('touchstart', start, {passive:false});
+            b.addEventListener('touchend', end, {passive:false});
+            b.addEventListener('mousedown', start);
+            b.addEventListener('mouseup', end);
+            b.addEventListener('mouseleave', end);
+        });
+    }
+
+    function toggleVehicle() {
+        if (gameState.inVehicle) {
+            const v = currentVehicle;
+            gameState.inVehicle = false;
+            currentVehicle = null;
+            player.position.copy(v.position);
+            player.visible = true;
+            player.rotation.y = v.rotation.y;
+            if (v.type === 'car') {
+                player.position.x -= 15;
+                player.position.y = 0;
+            } else {
+                player.position.x -= 20;
+                player.position.y = -2;
+                if (player.position.z > CONFIG.seaLevel) player.position.y = 0;
+            }
+        } else {
+            const dCar = player.position.distanceTo(car.position);
+            const dBoat = player.position.distanceTo(boat.position);
+            if (dCar < 40) {
+                gameState.inVehicle = true;
+                currentVehicle = car;
+                player.visible = false;
+            } else if (dBoat < 50) {
+                gameState.inVehicle = true;
+                currentVehicle = boat;
+                player.visible = false;
+            }
+        }
+    }
+
+    // ドロボウのAI更新
+    function updateThief() {
+        if (gameState.hasThief) return; // 捕まったら動かない（消えている）
+
+        const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        const dist = thief.position.distanceTo(target.position);
+
+        // 捕獲判定
+        if (dist < 20) {
+            catchThief();
+            return;
+        }
+
+        // 逃走ロジック
+        if (dist < 200) {
+            // プレイヤーから逃げるベクトル
+            const dx = thief.position.x - target.position.x;
+            const dz = thief.position.z - target.position.z;
+            const angle = Math.atan2(dz, dx); // 逆方向
+
+            thief.rotation.y = angle;
+            // 陸地のみ移動（簡易）
+            const nx = thief.position.x + Math.cos(angle) * thief.speed;
+            const nz = thief.position.z + Math.sin(angle) * thief.speed;
+
+            if (nz > CONFIG.seaLevel + 10) { // 海に落ちないように
+                thief.position.x = nx;
+                thief.position.z = nz;
+            } else {
+                // 海際なら横に逃げる
+                thief.position.x += Math.cos(angle + Math.PI/2) * thief.speed;
+            }
+            
+            // アニメ
+            thief.children[3].rotation.x = Math.sin(gameState.time*4)*1.0;
+            thief.children[4].rotation.x = -Math.sin(gameState.time*4)*1.0;
+            
+        } else {
+            // ランダム徘徊
+            if (Math.random() < 0.02) {
+                thief.targetAngle = Math.random() * Math.PI * 2;
+            }
+            if (thief.targetAngle !== undefined) {
+                thief.rotation.y += (thief.targetAngle - thief.rotation.y) * 0.1;
+                const nx = thief.position.x + Math.cos(thief.rotation.y) * (thief.speed * 0.5);
+                const nz = thief.position.z + Math.sin(thief.rotation.y) * (thief.speed * 0.5);
+                
+                if (nz > CONFIG.seaLevel + 10 && Math.abs(nx) < CONFIG.worldSize/2) {
+                    thief.position.x = nx;
+                    thief.position.z = nz;
+                    thief.children[3].rotation.x = Math.sin(gameState.time*2)*0.5;
+                    thief.children[4].rotation.x = -Math.sin(gameState.time*2)*0.5;
+                } else {
+                    thief.targetAngle += Math.PI; // 壁に当たったら反転
+                }
+            } else {
+                // 停止
+                thief.children[3].rotation.x = 0;
+                thief.children[4].rotation.x = 0;
+            }
+        }
+    }
+
+    function catchThief() {
+        gameState.hasThief = true;
+        gameState.missionState = 1; // Transport
+        thief.visible = false; // 消す（車に乗せた体裁）
+        
+        missionEl.innerText = "確保！刑務所へ護送しろ！";
+        missionEl.style.backgroundColor = "rgba(46, 204, 113, 0.9)"; // 緑
+        prisonZone.visible = true; // ゴールを表示
+        
+        // 効果音的な演出（画面フラッシュなど）
+        // ...省略
+    }
+
+    function updatePrisonZone() {
+        if (!gameState.hasThief) return;
+
+        // ゴール判定
+        const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        const dist = target.position.distanceTo(prisonZone.position);
+
+        if (dist < 60) {
+            completeMission();
+        }
+    }
+
+    function completeMission() {
+        gameState.score += 5000;
+        scoreEl.innerText = gameState.score;
+        gameState.hasThief = false;
+        gameState.missionState = 0;
+        
+        missionEl.innerText = "護送完了！次のドロボウを探せ！";
+        missionEl.style.backgroundColor = "rgba(52, 152, 219, 0.9)"; // 青
+        
+        prisonZone.visible = false;
+
+        // ドロボウを別の場所にリスポーン
+        thief.position.set(
+            (Math.random()-0.5) * CONFIG.worldSize * 0.5,
+            0,
+            200 + Math.random() * 500
+        );
+        thief.visible = true;
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        gameState.time += 0.05;
+
+        if (gameState.inVehicle && currentVehicle) {
+            updateVehicle(currentVehicle);
+        } else {
+            updatePlayer();
+        }
+
+        updateThief();
+        updateAllies();
+        updateStuds();
+        updatePrisonZone();
+        updateCamera();
+
+        renderer.render(scene, camera);
+    }
+
+    function updateVehicle(v) {
+        if (keys.ArrowUp) v.speed += v.acceleration;
+        else if (keys.ArrowDown) v.speed -= v.acceleration;
+        else {
+            v.speed *= v.friction; 
+            if (Math.abs(v.speed) < 0.01) v.speed = 0;
+        }
+        v.speed = Math.max(Math.min(v.speed, v.maxSpeed), -v.maxSpeed/2);
+
+        if (Math.abs(v.speed) > 0.05) {
+            const turn = keys.ArrowLeft ? 1 : (keys.ArrowRight ? -1 : 0);
+            v.rotation.y += turn * v.rotationSpeed * Math.sign(v.speed);
+            if (v.type === 'boat') v.rotation.z = turn * -0.1 * (Math.abs(v.speed)/v.maxSpeed);
+        } else if (v.type === 'boat') {
+            v.rotation.z *= 0.9;
+        }
+
+        v.translateZ(v.speed);
+
+        if (v.type === 'boat') v.position.y = -2 + Math.sin(gameState.time * 2) * 0.5;
+
+        if (v.sirenParts) {
+            const blink = Math.floor(gameState.time * 5) % 2 === 0;
+            v.sirenParts[0].material.color.setHex(blink ? 0xff0000 : 0x550000);
+            v.sirenParts[1].material.color.setHex(blink ? 0x000055 : 0x0000ff);
+        }
+
+        checkCollision(v, v.type==='car' ? 15 : 20);
+        if (v.type === 'boat' && v.position.z > CONFIG.seaLevel) v.speed *= 0.9;
+    }
+
+    function updatePlayer() {
+        let mx=0, mz=0;
+        if(keys.ArrowUp) mz=-1;
+        if(keys.ArrowDown) mz=1;
+        if(keys.ArrowLeft) mx=-1;
+        if(keys.ArrowRight) mx=1;
+
+        if (mx!==0 || mz!==0) {
+            const dir = new THREE.Vector3(mx, 0, mz).normalize();
+            player.rotation.y = Math.atan2(dir.x, dir.z);
+            player.position.x += dir.x * player.speed;
+            player.position.z += dir.z * player.speed;
+
+            player.children[3].rotation.x = Math.sin(gameState.time*2)*0.5;
+            player.children[4].rotation.x = -Math.sin(gameState.time*2)*0.5;
+        } else {
+            player.children[3].rotation.x = 0;
+            player.children[4].rotation.x = 0;
+        }
+
+        if (player.position.z < CONFIG.seaLevel) {
+            player.position.y = -4; 
+            player.speed = 0.5; 
+        } else {
+            player.position.y = 0;
+            player.speed = 0.8;
+        }
+
+        checkCollision(player, 5);
+    }
+
+    function checkCollision(obj, rad) {
+        for(let b of buildings) {
+            const dist = obj.position.distanceTo(new THREE.Vector3(b.position.x, obj.position.y, b.position.z));
+            if (dist < 30 + rad) {
+                const angle = Math.atan2(obj.position.z - b.position.z, obj.position.x - b.position.x);
+                obj.position.x = b.position.x + Math.cos(angle) * (30+rad);
+                obj.position.z = b.position.z + Math.sin(angle) * (30+rad);
+                if(obj.speed) obj.speed *= -0.5;
+            }
+        }
+    }
+
+    function updateAllies() {
+        const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        
+        allies.forEach((ally, i) => {
+            const dist = ally.position.distanceTo(target.position);
+            if (target.type === 'boat' && ally.position.z > CONFIG.seaLevel && dist > 200) return;
+
+            if (dist > ally.personalSpace + i*8) {
+                const angle = Math.atan2(target.position.z - ally.position.z, target.position.x - ally.position.x);
+                ally.rotation.y = angle;
+                
+                let s = target.speed ? Math.abs(target.speed)*1.1 : player.speed;
+                if(s > 3) s = 3;
+                if(s < player.speed) s = player.speed;
+
+                ally.position.x += Math.cos(angle) * s;
+                ally.position.z += Math.sin(angle) * s;
+                
+                if(ally.position.z < CONFIG.seaLevel) ally.position.y = -4; else ally.position.y = 0;
+
+                ally.children[3].rotation.x = Math.sin(gameState.time*3+i)*0.8;
+                ally.children[4].rotation.x = -Math.sin(gameState.time*3+i)*0.8;
+            } else {
+                ally.children[3].rotation.x = 0;
+                ally.children[4].rotation.x = 0;
+            }
+        });
+    }
+
+    function updateStuds() {
+        const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        const rad = gameState.inVehicle ? 20 : 10;
+        
+        for(let i=studs.length-1; i>=0; i--) {
+            const s = studs[i];
+            s.rotation.y += 0.05;
+            s.position.y = s.initialY + Math.sin(gameState.time + s.floatOffset) * 2;
+            
+            if (target.position.distanceTo(s.position) < rad) {
+                scene.remove(s);
+                studs.splice(i, 1);
+                gameState.score += 100;
+                scoreEl.innerText = gameState.score;
+            }
+        }
+    }
+
+    function updateCamera() {
+        const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        
+        let tx = target.position.x;
+        let tz = target.position.z;
+        let ty = target.position.y;
+
+        camera.position.x += (tx - camera.position.x) * 0.08;
+        camera.position.z += (tz + 120 - camera.position.z) * 0.08;
+        
+        let camH = (target.type === 'boat') ? 150 : 100;
+        camera.position.y += (camH - camera.position.y) * 0.05;
+
+        camera.lookAt(tx, ty, tz);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    init();
+
+</script>
+</body>
+</html>
