@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mini City 3D: Police Mission</title>
+    <title>Mini City 3D: Air Patrol</title>
     <style>
         body {
             margin: 0;
@@ -206,7 +206,7 @@
 
 <div id="loading">
     <div class="spinner"></div>
-    <div>MISSION GENERATING...</div>
+    <div>AIR PATROL GENERATING...</div>
 </div>
 
 <div id="game-container"></div>
@@ -246,16 +246,16 @@
         roadWidth: 60,       
         buildingCount: 80,
         studCount: 60,       
-        allyCount: 2, // 仲間を少し減らす
+        allyCount: 2,
         seaLevel: -100
     };
 
     // --- 変数定義 ---
     let scene, camera, renderer;
-    let player, car, boat;
+    let player, car, boat, heli; // ヘリを追加
     let currentVehicle = null;
-    let thief; // ドロボウ
-    let prisonZone; // 刑務所のゴール地点
+    let thief; 
+    let prisonZone;
     
     let allies = [];
     let buildings = [];
@@ -312,6 +312,7 @@
 
         // マップ生成
         createEnvironment();
+        createHeliport(); // ヘリポート追加
         createCity();
         createPrison();
         createStuds();
@@ -321,6 +322,7 @@
         createAllies();
         createCar();
         createBoat();
+        createHelicopter(); // ヘリ追加
         
         // ドロボウ生成
         createThief();
@@ -369,6 +371,37 @@
         beach.position.set(0, 0.1, CONFIG.seaLevel + 20);
         beach.receiveShadow = true;
         scene.add(beach);
+    }
+
+    function createHeliport() {
+        // ヘリポートのマーク
+        const padSize = 80;
+        const padGeo = new THREE.CircleGeometry(padSize/2, 32);
+        const padMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const pad = new THREE.Mesh(padGeo, padMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(-80, 0.5, 80); // 車の近く
+        pad.receiveShadow = true;
+        scene.add(pad);
+
+        // "H"マーク
+        const hSize = 40;
+        const hMat = new THREE.MeshBasicMaterial({ color: 0xFFFF00 });
+        
+        const h1 = new THREE.Mesh(new THREE.PlaneGeometry(10, hSize), hMat);
+        h1.rotation.x = -Math.PI / 2;
+        h1.position.set(-95, 0.6, 80);
+        scene.add(h1);
+        
+        const h2 = new THREE.Mesh(new THREE.PlaneGeometry(10, hSize), hMat);
+        h2.rotation.x = -Math.PI / 2;
+        h2.position.set(-65, 0.6, 80);
+        scene.add(h2);
+
+        const h3 = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), hMat);
+        h3.rotation.x = -Math.PI / 2;
+        h3.position.set(-80, 0.6, 80);
+        scene.add(h3);
     }
 
     function createPrison() {
@@ -590,6 +623,84 @@
         scene.add(boat);
     }
 
+    function createHelicopter() {
+        heli = new THREE.Group();
+
+        // ボディ
+        const bodyGeo = new THREE.BoxGeometry(16, 16, 35);
+        const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xFFFFFF })); // 白
+        body.position.y = 20; // 地面から少し浮くイメージ（着陸脚含む）
+        heli.add(body);
+
+        // テールブーム
+        const tailGeo = new THREE.BoxGeometry(6, 6, 30);
+        const tail = new THREE.Mesh(tailGeo, new THREE.MeshStandardMaterial({ color: 0xFFFFFF }));
+        tail.position.set(0, 22, -30);
+        heli.add(tail);
+
+        // コクピットガラス
+        const glassGeo = new THREE.BoxGeometry(14, 10, 10);
+        const glass = new THREE.Mesh(glassGeo, new THREE.MeshStandardMaterial({ color: 0x87CEEB }));
+        glass.position.set(0, 22, 12);
+        heli.add(glass);
+
+        // メインローター
+        const rotorGroup = new THREE.Group();
+        const bladeGeo = new THREE.BoxGeometry(70, 1, 4);
+        const blade1 = new THREE.Mesh(bladeGeo, new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        const blade2 = new THREE.Mesh(bladeGeo, new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        blade2.rotation.y = Math.PI / 2;
+        rotorGroup.add(blade1);
+        rotorGroup.add(blade2);
+        rotorGroup.position.set(0, 30, 0);
+        heli.add(rotorGroup);
+        heli.rotor = rotorGroup; // 参照
+
+        // テールローター
+        const tRotorGroup = new THREE.Group();
+        const tBladeGeo = new THREE.BoxGeometry(16, 1, 2);
+        const tBlade1 = new THREE.Mesh(tBladeGeo, new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        const tBlade2 = new THREE.Mesh(tBladeGeo, new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        tBlade2.rotation.z = Math.PI / 2;
+        tRotorGroup.add(tBlade1);
+        tRotorGroup.add(tBlade2);
+        tRotorGroup.rotation.y = Math.PI / 2; // 横向き
+        tRotorGroup.position.set(3.5, 22, -43);
+        heli.add(tRotorGroup);
+        heli.tailRotor = tRotorGroup;
+
+        // スキッド（着陸脚）
+        const skidGeo = new THREE.BoxGeometry(1, 1, 30);
+        const skidMat = new THREE.MeshStandardMaterial({ color: 0x555555 });
+        const skidL = new THREE.Mesh(skidGeo, skidMat); skidL.position.set(-8, 12, 0);
+        const skidR = new THREE.Mesh(skidGeo, skidMat); skidR.position.set(8, 12, 0);
+        
+        // 脚柱
+        const legGeo = new THREE.BoxGeometry(1, 8, 1);
+        const l1 = new THREE.Mesh(legGeo, skidMat); l1.position.set(-8, 16, 5);
+        const l2 = new THREE.Mesh(legGeo, skidMat); l2.position.set(-8, 16, -5);
+        const r1 = new THREE.Mesh(legGeo, skidMat); r1.position.set(8, 16, 5);
+        const r2 = new THREE.Mesh(legGeo, skidMat); r2.position.set(8, 16, -5);
+        
+        heli.add(skidL, skidR, l1, l2, r1, r2);
+
+        // 配置（ヘリポート）
+        heli.position.set(-80, 0, 80); 
+        heli.traverse(o => { if(o.isMesh) o.castShadow = true; });
+
+        // パラメータ
+        heli.speed = 0;
+        heli.maxSpeed = 5.0; // 最速
+        heli.friction = 0.95;
+        heli.acceleration = 0.08;
+        heli.rotationSpeed = 0.05;
+        heli.type = 'heli';
+        heli.altitude = 0; // 現在の高度
+        heli.targetAltitude = 0; // 目標高度
+
+        scene.add(heli);
+    }
+
     function createStuds() {
         const geo = new THREE.CylinderGeometry(3, 3, 1, 16); geo.rotateX(Math.PI/2);
         const mat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa8800, emissiveIntensity: 0.5 });
@@ -634,22 +745,42 @@
     function toggleVehicle() {
         if (gameState.inVehicle) {
             const v = currentVehicle;
+            
+            // ヘリコプターは高度が高いと降りられない（簡易的に着陸モードへ移行させる）
+            if (v.type === 'heli') {
+                if (v.position.y > 10) {
+                    // まだ降りられない、自動着陸シーケンスに入れたいところだが
+                    // シンプルに「降りる操作＝着陸して降りる」とする
+                    v.targetAltitude = 0;
+                    // 地面付近なら降りる
+                    return; 
+                }
+            }
+
             gameState.inVehicle = false;
             currentVehicle = null;
             player.position.copy(v.position);
             player.visible = true;
             player.rotation.y = v.rotation.y;
+            
+            // 降りる位置調整
             if (v.type === 'car') {
                 player.position.x -= 15;
                 player.position.y = 0;
-            } else {
+            } else if (v.type === 'boat') {
                 player.position.x -= 20;
                 player.position.y = -2;
                 if (player.position.z > CONFIG.seaLevel) player.position.y = 0;
+            } else if (v.type === 'heli') {
+                player.position.x -= 15;
+                player.position.y = 0;
+                v.targetAltitude = 0; // エンジン停止
             }
         } else {
             const dCar = player.position.distanceTo(car.position);
             const dBoat = player.position.distanceTo(boat.position);
+            const dHeli = player.position.distanceTo(heli.position);
+            
             if (dCar < 40) {
                 gameState.inVehicle = true;
                 currentVehicle = car;
@@ -658,52 +789,57 @@
                 gameState.inVehicle = true;
                 currentVehicle = boat;
                 player.visible = false;
+            } else if (dHeli < 40) {
+                gameState.inVehicle = true;
+                currentVehicle = heli;
+                player.visible = false;
+                heli.targetAltitude = 80; // 離陸！
             }
         }
     }
 
     // ドロボウのAI更新
     function updateThief() {
-        if (gameState.hasThief) return; // 捕まったら動かない（消えている）
+        if (gameState.hasThief) return;
 
         const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
         const dist = thief.position.distanceTo(target.position);
 
-        // 捕獲判定
-        if (dist < 20) {
+        // ヘリに乗っている時は捕まえられない（高すぎる）
+        // ただし、ゲーム性を考慮して「真上にいれば捕まえられる」ことにするか、
+        // 「降りないと捕まえられない」か。
+        // ここでは「降りて捕まえる」スタイルを推奨するため、ヘリ中は捕獲距離を極端に短くする（着陸必須）
+        let catchDist = 20;
+        if (target.type === 'heli' && target.position.y > 10) catchDist = 0; // 空中では無理
+
+        if (dist < catchDist) {
             catchThief();
             return;
         }
 
         // 逃走ロジック
         if (dist < 200) {
-            // プレイヤーから逃げるベクトル
             const dx = thief.position.x - target.position.x;
             const dz = thief.position.z - target.position.z;
-            const angle = Math.atan2(dz, dx); // 逆方向
+            const angle = Math.atan2(dz, dx);
 
             thief.rotation.y = angle;
-            // 陸地のみ移動（簡易）
             const nx = thief.position.x + Math.cos(angle) * thief.speed;
             const nz = thief.position.z + Math.sin(angle) * thief.speed;
 
-            if (nz > CONFIG.seaLevel + 10) { // 海に落ちないように
+            if (nz > CONFIG.seaLevel + 10) {
                 thief.position.x = nx;
                 thief.position.z = nz;
             } else {
-                // 海際なら横に逃げる
                 thief.position.x += Math.cos(angle + Math.PI/2) * thief.speed;
             }
             
-            // アニメ
             thief.children[3].rotation.x = Math.sin(gameState.time*4)*1.0;
             thief.children[4].rotation.x = -Math.sin(gameState.time*4)*1.0;
             
         } else {
             // ランダム徘徊
-            if (Math.random() < 0.02) {
-                thief.targetAngle = Math.random() * Math.PI * 2;
-            }
+            if (Math.random() < 0.02) thief.targetAngle = Math.random() * Math.PI * 2;
             if (thief.targetAngle !== undefined) {
                 thief.rotation.y += (thief.targetAngle - thief.rotation.y) * 0.1;
                 const nx = thief.position.x + Math.cos(thief.rotation.y) * (thief.speed * 0.5);
@@ -715,10 +851,9 @@
                     thief.children[3].rotation.x = Math.sin(gameState.time*2)*0.5;
                     thief.children[4].rotation.x = -Math.sin(gameState.time*2)*0.5;
                 } else {
-                    thief.targetAngle += Math.PI; // 壁に当たったら反転
+                    thief.targetAngle += Math.PI;
                 }
             } else {
-                // 停止
                 thief.children[3].rotation.x = 0;
                 thief.children[4].rotation.x = 0;
             }
@@ -727,25 +862,22 @@
 
     function catchThief() {
         gameState.hasThief = true;
-        gameState.missionState = 1; // Transport
-        thief.visible = false; // 消す（車に乗せた体裁）
+        gameState.missionState = 1;
+        thief.visible = false;
         
         missionEl.innerText = "確保！刑務所へ護送しろ！";
-        missionEl.style.backgroundColor = "rgba(46, 204, 113, 0.9)"; // 緑
-        prisonZone.visible = true; // ゴールを表示
-        
-        // 効果音的な演出（画面フラッシュなど）
-        // ...省略
+        missionEl.style.backgroundColor = "rgba(46, 204, 113, 0.9)";
+        prisonZone.visible = true;
     }
 
     function updatePrisonZone() {
         if (!gameState.hasThief) return;
 
-        // ゴール判定
         const target = (gameState.inVehicle && currentVehicle) ? currentVehicle : player;
+        // 3D距離判定（ヘリの場合は高度も考慮）
         const dist = target.position.distanceTo(prisonZone.position);
 
-        if (dist < 60) {
+        if (dist < 80) { // 判定少し甘めに
             completeMission();
         }
     }
@@ -757,11 +889,10 @@
         gameState.missionState = 0;
         
         missionEl.innerText = "護送完了！次のドロボウを探せ！";
-        missionEl.style.backgroundColor = "rgba(52, 152, 219, 0.9)"; // 青
+        missionEl.style.backgroundColor = "rgba(52, 152, 219, 0.9)";
         
         prisonZone.visible = false;
 
-        // ドロボウを別の場所にリスポーン
         thief.position.set(
             (Math.random()-0.5) * CONFIG.worldSize * 0.5,
             0,
@@ -777,6 +908,13 @@
         if (gameState.inVehicle && currentVehicle) {
             updateVehicle(currentVehicle);
         } else {
+            // ヘリが無人の時の自動着陸処理（降りようとしてる時）
+            if (heli.targetAltitude === 0 && heli.position.y > 0) {
+                 heli.position.y += (0 - heli.position.y) * 0.02;
+                 if (heli.position.y < 0.1) heli.position.y = 0;
+                 heli.rotor.rotation.y += 0.1; // 余韻
+                 heli.tailRotor.rotation.x += 0.1;
+            }
             updatePlayer();
         }
 
@@ -790,6 +928,7 @@
     }
 
     function updateVehicle(v) {
+        // キー入力による速度制御
         if (keys.ArrowUp) v.speed += v.acceleration;
         else if (keys.ArrowDown) v.speed -= v.acceleration;
         else {
@@ -798,26 +937,69 @@
         }
         v.speed = Math.max(Math.min(v.speed, v.maxSpeed), -v.maxSpeed/2);
 
-        if (Math.abs(v.speed) > 0.05) {
+        // 旋回
+        if (Math.abs(v.speed) > 0.05 || v.type === 'heli') { // ヘリはホバリング旋回可能
             const turn = keys.ArrowLeft ? 1 : (keys.ArrowRight ? -1 : 0);
-            v.rotation.y += turn * v.rotationSpeed * Math.sign(v.speed);
+            
+            // ヘリは旋回が速い
+            let rotSpd = v.rotationSpeed;
+            if (v.type === 'heli') rotSpd *= 1.5;
+
+            // 車・ボートは動いてないと旋回できないが、ヘリはできる
+            let turnFactor = 1;
+            if (v.type !== 'heli') turnFactor = Math.sign(v.speed);
+
+            v.rotation.y += turn * rotSpd * turnFactor;
+            
             if (v.type === 'boat') v.rotation.z = turn * -0.1 * (Math.abs(v.speed)/v.maxSpeed);
-        } else if (v.type === 'boat') {
-            v.rotation.z *= 0.9;
+            if (v.type === 'heli') v.rotation.z = turn * -0.2; // ヘリバンク
+        } else {
+            if (v.type === 'boat') v.rotation.z *= 0.9;
+            if (v.type === 'heli') v.rotation.z *= 0.9;
         }
 
+        // 移動
         v.translateZ(v.speed);
 
-        if (v.type === 'boat') v.position.y = -2 + Math.sin(gameState.time * 2) * 0.5;
+        // 車種別挙動
+        if (v.type === 'boat') {
+            v.position.y = -2 + Math.sin(gameState.time * 2) * 0.5;
+            if (v.position.z > CONFIG.seaLevel) v.speed *= 0.9; // 陸上減速
+            checkCollision(v, 20);
+        }
+        else if (v.type === 'car') {
+            checkCollision(v, 15);
+        }
+        else if (v.type === 'heli') {
+            // 高度制御
+            // 降りようとしているフラグがある場合は0へ
+            if (!gameState.inVehicle) v.targetAltitude = 0;
+            
+            // スムーズな上昇・下降
+            v.position.y += (v.targetAltitude - v.position.y) * 0.05;
+            
+            // ローター回転
+            v.rotor.rotation.y += 0.8;
+            v.tailRotor.rotation.x += 0.8;
+            
+            // 前傾姿勢（前進時）
+            v.rotation.x = v.speed * -0.05;
 
-        if (v.sirenParts) {
+            // 着陸中で地面に近い時だけ降りられる判定
+            if (v.targetAltitude === 0 && v.position.y < 5 && gameState.inVehicle) {
+                // 自動的に降りる処理をここに入れてもいいが、
+                // 今回は Spaceキー押下 -> targetAltitude=0 -> Updateループで着陸 -> 
+                // プレイヤーが再度Spaceを押すと降りられる（高さ判定でブロックされなくなる）
+                // という流れ。
+            }
+        }
+
+        // パトカーとボートのパトランプ
+        if (v.sirenParts && v.type !== 'heli') {
             const blink = Math.floor(gameState.time * 5) % 2 === 0;
             v.sirenParts[0].material.color.setHex(blink ? 0xff0000 : 0x550000);
             v.sirenParts[1].material.color.setHex(blink ? 0x000055 : 0x0000ff);
         }
-
-        checkCollision(v, v.type==='car' ? 15 : 20);
-        if (v.type === 'boat' && v.position.z > CONFIG.seaLevel) v.speed *= 0.9;
     }
 
     function updatePlayer() {
@@ -852,6 +1034,9 @@
     }
 
     function checkCollision(obj, rad) {
+        // 空を飛んでるヘリは衝突しない
+        if (obj.type === 'heli' && obj.position.y > 30) return;
+
         for(let b of buildings) {
             const dist = obj.position.distanceTo(new THREE.Vector3(b.position.x, obj.position.y, b.position.z));
             if (dist < 30 + rad) {
@@ -868,7 +1053,19 @@
         
         allies.forEach((ally, i) => {
             const dist = ally.position.distanceTo(target.position);
-            if (target.type === 'boat' && ally.position.z > CONFIG.seaLevel && dist > 200) return;
+            
+            // ターゲットがボートかヘリで、かつターゲットが特殊エリア（海or空）にいる場合、仲間は待機
+            let shouldWait = false;
+            if (target.type === 'boat' && ally.position.z > CONFIG.seaLevel && dist > 200) shouldWait = true;
+            if (target.type === 'heli' && target.position.y > 10) shouldWait = true; // ヘリが飛んだら待つ
+
+            if (shouldWait) {
+                // 待機アニメ（キョロキョロ）
+                ally.rotation.y += Math.sin(gameState.time) * 0.02;
+                ally.children[3].rotation.x = 0;
+                ally.children[4].rotation.x = 0;
+                return;
+            }
 
             if (dist > ally.personalSpace + i*8) {
                 const angle = Math.atan2(target.position.z - ally.position.z, target.position.x - ally.position.x);
@@ -901,7 +1098,8 @@
             s.rotation.y += 0.05;
             s.position.y = s.initialY + Math.sin(gameState.time + s.floatOffset) * 2;
             
-            if (target.position.distanceTo(s.position) < rad) {
+            // 3D距離で判定（ヘリでも取れるように）
+            if (target.position.distanceTo(s.position) < rad + (target.type==='heli'?20:0)) {
                 scene.remove(s);
                 studs.splice(i, 1);
                 gameState.score += 100;
@@ -917,11 +1115,20 @@
         let tz = target.position.z;
         let ty = target.position.y;
 
+        // カメラターゲット追従
         camera.position.x += (tx - camera.position.x) * 0.08;
-        camera.position.z += (tz + 120 - camera.position.z) * 0.08;
         
-        let camH = (target.type === 'boat') ? 150 : 100;
-        camera.position.y += (camH - camera.position.y) * 0.05;
+        // ヘリの時は高さを大幅に上げる
+        let camH = 100;
+        let camDist = 120;
+        if (target.type === 'boat') { camH = 150; }
+        if (target.type === 'heli') { camH = 250; camDist = 200; } // かなり引く
+
+        // ターゲットの高さも考慮
+        let targetCamY = ty + camH;
+
+        camera.position.z += (tz + camDist - camera.position.z) * 0.08;
+        camera.position.y += (targetCamY - camera.position.y) * 0.05;
 
         camera.lookAt(tx, ty, tz);
     }
